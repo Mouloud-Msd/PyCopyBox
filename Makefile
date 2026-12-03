@@ -1,12 +1,26 @@
-path := src/config/linux/
+CC      ?= gcc
+CFLAGS  ?= -O2 -Wall -Wextra -Wpedantic -std=c11
+LDFLAGS ?= -lX11 -ldl
 
-all : clipboad_handler pycopybox
+SRCS = src/main.c src/history.c src/clipboard_x11.c src/hotkeys.c src/x11_ext.c
+OBJS = $(SRCS:.c=.o)
 
-clipboad_handler : $(path)cb.c
-	gcc $(path)cb.c -o clipboard_handler -lX11
+.PHONY: all test clean
 
-pycopybox : $(path)X11_events.c
-	gcc -I$(path) $(path)X11_events.c -o pycopybox -lX11 -lXtst -lXfixes
-	
+all: pycopybox
+
+pycopybox: $(OBJS)
+	$(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS)
+
+src/%.o: src/%.c
+	$(CC) $(CFLAGS) -Isrc -c $< -o $@
+
+test:
+	$(CC) -O1 -g -Wall -Wextra -Wpedantic -std=c11 -fsanitize=address,undefined -Isrc tests/test_history.c src/history.c -o test_history
+	./test_history
+	$(CC) -O1 -g -Wall -Wextra -Wpedantic -std=c11 -fsanitize=address,undefined -Isrc tests/test_hotkeys.c src/hotkeys.c src/x11_ext.c -o test_hotkeys $(LDFLAGS)
+	./test_hotkeys
+	rm -f test_history test_hotkeys
+
 clean:
-	rm -f clipboard_handler pycopybox
+	rm -f $(OBJS) pycopybox test_history test_hotkeys

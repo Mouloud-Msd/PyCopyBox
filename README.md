@@ -1,58 +1,43 @@
 # PyCopyBox
 
-**PyCopyBox** is a lightweight tool that allows you to copy multiple items to the clipboard without overwriting previous content. It also provides hotkeys for quick pasting. This tool is built with Python and C.
+**PyCopyBox** is an ultra-lightweight, pure-C X11 clipboard history manager for Linux. It tracks copied items in a 9-slot circular buffer and lets you paste any stored entry directly using global shortcuts.
 
-## How It Works
+## Architecture
 
-PyCopyBox interacts with the X11 server on Linux systems to handle selection notifications and selection requests, enabling clipboard operations without relying on third-party libraries. Clipboard history is maintained using a Python deque data structure, and you can access the stored items with custom hotkeys.
+PyCopyBox runs as a single event-driven C process (`poll()` on the X11 socket, zero busy-waiting, zero subprocesses):
 
-### Features
+- **Copy tracking (`XFixes`)**: Listens for `CLIPBOARD` ownership changes and fetches UTF-8 / `XA_STRING` text (including `INCR` large transfers) without polling or spawning helper processes.
+- **Circular history (`src/history.c`)**: Stores up to 9 distinct clipboard entries (`Ctrl+Alt+1` through `Ctrl+Alt+9`), overwriting the oldest slot once full and ignoring consecutive duplicate copies.
+- **Global hotkeys (`src/hotkeys.c`)**: Grabs `Ctrl+Alt+1..9` (and numpad `KP_1..9`) across `NumLock`/`CapsLock` states, matches by `KeyCode` (compatible with both QWERTY and AZERTY layouts), releases held modifiers, and triggers paste via `XTest`.
+- **Selection serving (`src/clipboard_x11.c`)**: Serves `TARGETS`, `TIMESTAMP`, `UTF8_STRING`, `STRING`, `TEXT`, `text/plain`, and `text/plain;charset=utf-8` directly from the same event loop.
 
-- **Copy Multiple Items**: Store multiple clipboard items without overwriting previous ones.
-- **Hotkeys for Fast Pasting**: Use customizable hotkeys to quickly access and paste items from your clipboard history.
+## Hotkeys
 
-### Hotkeys
+- **Ctrl+Alt+1** .. **Ctrl+Alt+9**: Paste slot 1..9 from clipboard history. Once 9 slots are filled, the 10th copy overwrites slot 1.
 
-- **Ctrl+Alt+1**: Paste the first item in the clipboard history.
-- **Ctrl+Alt+2**: Paste the second item in the clipboard history.
-- And so on..., It supports up to 9 elements. Once you reach 9 elements, the 10th item will overwrite the 1st item, creating a circular buffer:).
+## Build & Run
 
-### Installation
+Dependencies: `gcc`, `make`, `libx11-dev`, and runtime `libXfixes` / `libXtst`.
 
-To install and set up PyCopyBox, follow these steps:
+```bash
+make
+./pycopybox
+```
 
-1. Clone the repository:
+### Options
 
-   ```bash
-   git clone https://github.com/Mouloud-Msd/PyCopyBox
-   cd PyCopyBox
-   ```
+```text
+-p, --paste-mode MODE  Paste keystroke: shift-insert (default), ctrl-v, or ctrl-shift-v
+-v, --verbose          Enable diagnostic logging
+-h, --help             Show help message
+```
 
-2. Compile the C program using the provided Makefile:
+## Tests
 
-   ```bash
-   make
-   ```
+```bash
+make test
+```
 
-3. execute the script:
-   ```bash
-   ./pycopybox
-   ```
+## License
 
-### Usage
-
-After running the script, you can use the defined hotkeys to paste items from the clipboard history. Copying items will automatically add them to the history.
-
-### Dependencies
-
-- Python 3.x
-- X11 libraries
-- Make (for compiling the C code)
-
-### Contributing
-
-Contributions are welcome! Please fork the repository and submit a pull request for any enhancements or bug fixes.
-
-### License
-
-This project is licensed under the MIT License.
+This project is licensed under the MIT License. See [LICENCE](LICENCE).
